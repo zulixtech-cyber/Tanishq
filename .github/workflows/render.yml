@@ -1,0 +1,44 @@
+name: Render KISSE CLIPS Video
+on:
+  workflow_dispatch:
+    inputs:
+      video:
+        description: 'Video folder name'
+        default: '02_calment_deal'
+      look:
+        description: 'Light mode (full or lite)'
+        default: 'full'
+      composition:
+        description: 'Preview (fast) or Video (1080x1920)'
+        default: 'Preview'
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install system deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-core unzip libegl1 libgles2 libgl1-mesa-dri libgbm1 libnss3
+      - name: Unzip latest kit & install
+        run: |
+          ZIP_FILE=$(ls -t *.zip | head -n1)
+          echo "Using zip: $ZIP_FILE"
+          mkdir -p proj
+          unzip -qo "$ZIP_FILE" -d proj
+          cd proj/animated-shorts-kit/code
+          npm install
+      - name: Render MP4
+        run: |
+          cd proj/animated-shorts-kit/code
+          export VIDEO="${{ github.event.inputs.video }}"
+          export REMOTION_LOOK="${{ github.event.inputs.look }}"
+          npx remotion render src/index.ts "${{ github.event.inputs.composition }}" "out/${VIDEO}_${REMOTION_LOOK}.mp4" --codec h264 --gl=swangle --concurrency=2 --timeout=120000 || npx remotion render src/index.ts "${{ github.event.inputs.composition }}" "out/${VIDEO}_${REMOTION_LOOK}.mp4" --codec h264 --gl=angle --concurrency=2 --timeout=120000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rendered-video
+          path: proj/animated-shorts-kit/code/out/*.mp4
